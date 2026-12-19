@@ -53,6 +53,9 @@ textarea:focus { border-color:#aab45f; box-shadow:0 0 0 3px rgba(216,238,100,.25
 .preview-toolbar { border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; padding:0 14px; color:var(--muted); font-size:11px; }
 .preview-toolbar>div { display:flex; align-items:center; gap:7px; }.status-dot { width:7px; height:7px; border-radius:50%; background:#98a85c; }
 .toolbar-actions button { height:28px; min-width:28px; border:1px solid var(--line); border-radius:6px; background:white; color:var(--ink); font-size:9px; }.toolbar-actions button:last-child { display:grid; place-items:center; }.toolbar-actions .icon { width:15px; }
+.source-actions { display:flex; align-items:center; gap:5px; direction:rtl; }
+.source-actions a { height:28px; border:1px solid var(--line); border-radius:6px; background:white; color:var(--ink); display:flex; align-items:center; padding:0 8px; font-size:9px; text-decoration:none; }
+.source-actions .hd-button { height:28px; min-width:28px; border:1px solid var(--line); border-radius:6px; background:white; color:var(--ink); font-size:9px; }
 .preview-stage { padding:18px; background:#f2f2ec; display:grid; }
 .empty-preview { place-self:center; text-align:center; max-width:300px; }.empty-frame { width:118px; height:78px; margin:0 auto 18px; border:1px solid #bfc1b5; display:grid; place-items:center; position:relative; color:#8d9380; }.empty-frame .icon { width:23px; }
 .empty-preview h3 { font-size:16px; margin:0 0 5px; }.empty-preview p { color:var(--muted); font-size:11px; margin:0; line-height:1.7; }

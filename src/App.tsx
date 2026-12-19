@@ -39,6 +39,13 @@ function App() {
   const [fileName, setFileName] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
+  const sceneSearch = encodeURIComponent(`${prompt.trim()} ${scenes[activeScene]?.title ?? ''}`.trim())
+  const mediaSources = [
+    { name: 'ويكيميديا كومنز', url: `https://commons.wikimedia.org/w/index.php?search=${sceneSearch}&title=Special:MediaSearch&type=video` },
+    { name: 'أرشيف الإنترنت', url: `https://archive.org/search?query=${sceneSearch}` },
+    { name: 'بيكساباي فيديو', url: `https://pixabay.com/videos/search/${sceneSearch}/` },
+  ]
+
   const generate = () => {
     setIsGenerating(true)
     window.setTimeout(() => {
@@ -101,7 +108,15 @@ function App() {
           </section>
 
           <section className="preview-panel">
-            <div className="preview-toolbar"><div><span className="status-dot" /> معاينة المشروع</div><div className="toolbar-actions"><button>HD</button><button aria-label="تشغيل"><Icon name="play" /></button></div></div>
+            <div className="preview-toolbar">
+              <div><span className="status-dot" /> معاينة المشروع</div>
+              <div className="source-actions">
+                {scenes.length ? mediaSources.map((source) => (
+                  <a key={source.name} href={source.url} target="_blank" rel="noreferrer">{source.name}</a>
+                )) : null}
+                <button className="hd-button">HD</button>
+              </div>
+            </div>
             <div className="preview-stage">
               {scenes.length ? (
                 <div className={`scene-preview scene-${activeScene}`}>
