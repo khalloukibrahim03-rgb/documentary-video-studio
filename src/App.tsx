@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 type Scene = {
@@ -29,14 +29,27 @@ function Icon({ name }: { name: 'spark' | 'upload' | 'play' | 'download' | 'sett
   return <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }
 
+const loadSavedProject = () => {
+  try {
+    const saved = localStorage.getItem('documentary-project')
+    return saved ? JSON.parse(saved) as { prompt?: string; style?: string; ratio?: string; scenes?: Scene[] } : {}
+  } catch {
+    localStorage.removeItem('documentary-project')
+    return {}
+  }
+}
+
 function App() {
-  const [prompt, setPrompt] = useState('ملف وثائقي قصير عن صناعة الفخار التقليدي في المغرب')
-  const [style, setStyle] = useState('وثائقي سينمائي')
-  const [ratio, setRatio] = useState('16:9')
+  const [savedProject] = useState(loadSavedProject)
+  const [prompt, setPrompt] = useState(savedProject.prompt ?? 'ملف وثائقي قصير عن صناعة الفخار التقليدي في المغرب')
+  const [style, setStyle] = useState(savedProject.style ?? 'وثائقي سينمائي')
+  const [ratio, setRatio] = useState(savedProject.ratio ?? '16:9')
   const [isGenerating, setIsGenerating] = useState(false)
-  const [scenes, setScenes] = useState<Scene[]>([])
+  const [scenes, setScenes] = useState<Scene[]>(savedProject.scenes ?? [])
   const [activeScene, setActiveScene] = useState(0)
   const [fileName, setFileName] = useState('')
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([])
+  const [isExporting, setIsExporting] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const sceneSearch = encodeURIComponent(`${prompt.trim()} ${scenes[activeScene]?.title ?? ''}`.trim())
@@ -49,10 +62,59 @@ function App() {
   const generate = () => {
     setIsGenerating(true)
     window.setTimeout(() => {
-      setScenes(generatedScenes)
+      const subject = prompt.trim()
+      setScenes(generatedScenes.map((scene, index) => ({
+        ...scene,
+        description: index === 0
+          ? `تمهيد بصري افتتاحي يتناول: ${subject}`
+          : index === 1
+            ? `عرض السياق والخلفية حول الموضوع من مصادر موثقة ومفهومة للجمهور.`
+            : index === 2
+              ? `تفاصيل بشرية ولقطات قريبة توضّح أثر الموضوع وتجربة الناس.`
+              : `خاتمة موجزة تربط الدليل بالسؤال وتترك للمتابع فكرة واضحة.`,
+      })))
       setActiveScene(0)
       setIsGenerating(false)
+      localStorage.setItem('documentary-project', JSON.stringify({ prompt: subject, style, ratio, scenes: generatedScenes }))
     }, 1100)
+  }
+
+  useEffect(() => {
+    if (!scenes.length) return
+    localStorage.setItem('documentary-project', JSON.stringify({ prompt, style, ratio, scenes }))
+  }, [prompt, style, ratio, scenes])
+
+  const playNarration = () => {
+    if (!('speechSynthesis' in window)) return
+    window.speechSynthesis.cancel()
+    const scene = scenes[activeScene]
+    const narration = new SpeechSynthesisUtterance(`${scene.title}. ${scene.description}`)
+    narration.lang = 'ar'
+    narration.rate = 0.92
+    window.speechSynthesis.speak(narration)
+  }
+
+  const exportVideo = async () => {
+    if (!scenes.length || isExporting) return
+    setIsExporting(true)
+    try {
+      const form = new FormData()
+      form.append('project', JSON.stringify({ prompt, style, ratio, scenes }))
+      uploadedFiles.forEach((file) => form.append('media', file))
+      const response = await fetch('/api/export', { method: 'POST', body: form })
+      if (!response.ok) throw new Error(await response.text())
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'documentary-video.mp4'
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'تعذر تصدير الفيديو')
+    } finally {
+      setIsExporting(false)
+    }
   }
 
   return (
@@ -72,7 +134,7 @@ function App() {
       <main className="workspace">
         <header className="topbar">
           <div><span className="eyebrow">مشروع جديد</span><h1>أنشئ فيديوً وثائقيًا</h1></div>
-          <button className="export-button" disabled={!scenes.length} onClick={() => alert('سيتم ربط التصدير بمحرك العرض في النسخة التالية.')}><Icon name="download" /> تصدير الفيديو</button>
+          <button className="export-button" disabled={!scenes.length || isExporting} onClick={exportVideo}><Icon name="download" /> {isExporting ? 'يجري التصدير...' : 'تصدير الفيديو'}</button>
         </header>
 
         <div className="studio-grid">
@@ -82,7 +144,11 @@ function App() {
             <textarea id="prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="اكتب موضوع الفيديو أو الصق نصًا جاهزًا..." />
 
             <div className="upload-box" onClick={() => fileInput.current?.click()}>
-              <input ref={fileInput} type="file" accept="image/*,video/*" multiple onChange={(event) => setFileName(Array.from(event.target.files ?? []).map((file) => file.name).join('، '))} />
+              <input ref={fileInput} type="file" accept="image/*,video/*" multiple onChange={(event) => {
+                const files = Array.from(event.target.files ?? [])
+                setUploadedFiles(files)
+                setFileName(files.map((file) => file.name).join('، '))
+              }} />
               <span className="upload-icon"><Icon name="upload" /></span>
               <div><strong>{fileName || 'أضف لقطاتك الحقيقية'}</strong><p>صور أو مقاطع MP4 حتى 100 ميغابايت</p></div>
               <button type="button" className="upload-action" aria-label="إضافة لقطات"><Icon name="plus" /></button>
@@ -122,7 +188,7 @@ function App() {
                 <div className={`scene-preview scene-${activeScene}`}>
                   <div className="grain" />
                   <div className="preview-copy"><span>فيلم وثائقي</span><h3>{scenes[activeScene].title}</h3><p>{scenes[activeScene].description}</p></div>
-                  <button className="play-button" aria-label="تشغيل المشهد"><Icon name="play" /></button>
+                  <button className="play-button" aria-label="تشغيل التعليق الصوتي" onClick={playNarration}><Icon name="play" /></button>
                   <div className="progress-line"><span /></div>
                 </div>
               ) : (
